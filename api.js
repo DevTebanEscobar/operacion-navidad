@@ -12,11 +12,8 @@ function isConfigured() {
 async function rpc(fn, args = {}) {
   const res = await fetch(`${CFG.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
     method: "POST",
-    headers: {
-      apikey: CFG.SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${CFG.SUPABASE_ANON_KEY}`,
-      "Content-Type": "application/json",
-    },
+    // Publishable keys (sb_publishable_...) go only in the apikey header.
+    headers: { apikey: CFG.SUPABASE_ANON_KEY, "Content-Type": "application/json" },
     body: JSON.stringify(args),
   });
   const text = await res.text();
