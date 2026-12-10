@@ -37,28 +37,37 @@ async function withBusy(button, fn) {
   try { await fn(); } finally { button.disabled = false; }
 }
 
-const AVATARS = ["🎅", "🤶", "⛄", "🦌", "🎄", "🎁", "⭐", "🔔", "🍪", "🧦", "❄️", "🕵️",
-  "🐻", "🐶", "🐱", "🦊", "🐧", "🦄", "🐸", "🐼", "😎", "🤓", "👑", "🥳"];
-
-// Emoji when chosen, otherwise the first letter of the name.
-function avatarHtml(person) {
-  return person.avatar
-    ? `<div class="avatar emoji">${esc(person.avatar)}</div>`
-    : `<div class="avatar">${esc(person.name.charAt(0).toUpperCase())}</div>`;
+// Illustrated avatar (see avatar.js), emoji from older versions, or the name's first letter.
+function avatarHtml(person, extraClass = "") {
+  if (isAvatarCode(person.avatar)) return `<div class="avatar art ${extraClass}">${avatarSvg(person.avatar)}</div>`;
+  if (person.avatar) return `<div class="avatar emoji ${extraClass}">${esc(person.avatar)}</div>`;
+  return `<div class="avatar ${extraClass}">${esc(person.name.charAt(0).toUpperCase())}</div>`;
 }
 
-// Fills `container` with emoji buttons that write the choice into `input`.
+// Big preview + "another one" / "back" buttons; the chosen code goes into `input`.
 function setupAvatarPicker(container, input) {
-  container.innerHTML = AVATARS.map((a) => `<button type="button" data-avatar="${a}">${a}</button>`).join("");
-  const select = (value) => {
-    input.value = value || "";
-    container.querySelectorAll("button").forEach((b) => b.classList.toggle("selected", b.dataset.avatar === input.value));
+  container.innerHTML = `
+    <button type="button" class="pick-back" aria-label="Anterior">◀</button>
+    <div class="pick-preview"></div>
+    <button type="button" class="pick-next">🎲 Otro</button>`;
+  const history = [];
+  const show = (code) => {
+    input.value = code;
+    container.querySelector(".pick-preview").innerHTML = avatarSvg(code);
+    container.querySelector(".pick-back").disabled = history.length === 0;
   };
-  container.addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-avatar]");
-    if (btn) select(btn.dataset.avatar);
+  container.querySelector(".pick-next").addEventListener("click", () => {
+    history.push(input.value);
+    show(randomAvatarCode());
   });
-  return select;
+  container.querySelector(".pick-back").addEventListener("click", () => {
+    if (history.length) show(history.pop());
+  });
+  // Start from a given avatar, or a random one.
+  return (value) => {
+    history.length = 0;
+    show(isAvatarCode(value) ? value : randomAvatarCode());
+  };
 }
 
 function renderPeople(participants, extra = () => "") {

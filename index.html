@@ -6,7 +6,7 @@
 <title>Operación Navidad Escobar 🎄</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=4">
 <style>
   .profile-head { display: flex; align-items: center; gap: 14px; }
   .profile-head .avatar { width: 56px; height: 56px; font-size: 26px; }
@@ -114,12 +114,14 @@
   </div>
 </main>
 
-<script src="config.js?v=3"></script>
-<script src="api.js?v=3"></script>
+<script src="config.js?v=4"></script>
+<script src="avatar.js?v=4"></script>
+<script src="api.js?v=4"></script>
 <script>
   const SESSION_KEY = "rr-session";
   const selectJoinAvatar = setupAvatarPicker($("#join-avatars"), $("#join-form").avatar);
   const selectEditAvatar = setupAvatarPicker($("#edit-avatars"), $("#edit-form").avatar);
+  selectJoinAvatar();
   const state = { board: null, me: null, session: null };
 
   // ---------- Session (remembered on this device) ----------
@@ -189,7 +191,7 @@
         const data = Object.fromEntries(new FormData(form));
         const id = await rpc("join_game", { p_name: data.name, p_wish: data.wish, p_pin: data.pin, p_avatar: data.avatar || null });
         form.reset();
-        selectJoinAvatar("");
+        selectJoinAvatar();
         await loadBoard();
         await signIn(id, data.pin);
       } catch (err) { showMsg(msg, err.message); }
@@ -223,7 +225,7 @@
       $("#gift").addEventListener("click", () => {
         area.innerHTML = `<div class="reveal">
           <div>🕵️ Tu misión: darle regalo a</div>
-          ${receiver.avatar ? `<div style="font-size:48px">${esc(receiver.avatar)}</div>` : ""}
+          ${avatarHtml(receiver, "huge")}
           <div class="name">${esc(receiver.name)}</div>
           ${receiver.wish ? `<p>Pista: <strong>${esc(receiver.wish)}</strong></p>` : ""}
           <p class="hint">Shhh… este mensaje es secreto 🤫</p>
