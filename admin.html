@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Organizador · Operación Navidad Escobar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .pin-edit { display: flex; gap: 6px; margin-top: 8px; }
+  .pin-edit input { padding: 8px; font-size: 16px; letter-spacing: 4px; text-align: center; }
+  .people { grid-template-columns: 1fr; }
+  .person { flex-wrap: wrap; }
+  .person .actions { display: flex; gap: 6px; }
+  .person .pin-edit { flex-basis: 100%; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="emoji">🎅</span>
+    <h1>Organizador</h1>
+    <div class="subtitle">Operación Navidad · Familia Escobar</div>
+    <p id="status-line"></p>
+  </header>
+
+  <section id="login-card" class="card">
+    <form id="login-form">
+      <label>PIN de organizador</label>
+      <input name="code" type="password" class="pin" inputmode="numeric" required autocomplete="off">
+      <button class="btn" type="submit">Entrar</button>
+      <div class="msg" id="login-msg"></div>
+    </form>
+  </section>
+
+  <div id="panel" class="hidden">
+    <section class="card">
+      <div class="row" style="margin-bottom:4px">
+        <h2 style="margin:0">Sorteo</h2>
+        <div style="text-align:right"><span id="draw-badge" class="badge"></span></div>
+      </div>
+      <div class="row">
+        <button class="btn green" id="btn-draw">🎲 Hacer sorteo</button>
+        <button class="btn ghost" id="btn-reset">↺ Reiniciar</button>
+      </div>
+      <button class="btn ghost" id="btn-results">👀 Ver todos los resultados</button>
+      <div id="results" style="margin-top:12px"></div>
+      <div class="msg" id="draw-msg"></div>
+    </section>
+
+    <section class="card">
+      <h2>Personas</h2>
+      <p class="hint" style="margin:-6px 0 8px">Si alguien olvidó su PIN, dale "Nuevo PIN" y díselo.</p>
+      <div id="people" class="people"></div>
+      <div class="msg" id="people-msg"></div>
+    </section>
+
+    <p class="center"><button class="link" id="logout">Salir</button></p>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script>
+  const CODE_KEY = "rr-admin";
+  let code = sessionStorage.getItem(CODE_KEY);
+  let board = null;
+
+  // Ask for a second tap instead of a browser confirm dialog.
+  function confirmTap(button, label) {
+    if (button.dataset.armed) return true;
+    const original = button.textContent;
+    button.dataset.armed = "1";
+    button.textContent = label;
+    setTimeout(() => { delete button.dataset.armed; button.textContent = original; }, 3000);
+    return false;
+  }
+
+  async function enter(c) {
+    await rpc("admin_check", { p_admin_code: c });
+    code = c;
+    sessionStorage.setItem(CODE_KEY, c);
+    $("#login-card").classList.add("hidden");
+    $("#panel").classList.remove("hidden");
+    await loadBoard();
+  }
+
+  async function loadBoard() {
+    board = await rpc("get_board");
+    const n = board.participants.length;
+    $("#status-line").textContent = `${n} ${n === 1 ? "persona participa" : "personas participan"}`;
+    const badge = $("#draw-badge");
+    badge.className = `badge ${board.drawn ? "done" : "open"}`;
+    badge.textContent = board.drawn ? "Sorteo hecho ✓" : "Sin sorteo";
+    $("#people").innerHTML = renderPeople(board.participants, (p) => `
+      <div class="actions">
+        <button class="btn ghost small" data-pin="${p.id}">Nuevo PIN</button>
+        <button class="btn ghost small" data-remove="${p.id}">Quitar</button>
+      </div>`);
+  }
+
+  $("#login-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const msg = $("#login-msg");
+    clearMsg(msg);
+    withBusy(e.target.querySelector("button"), async () => {
+      try { await enter(e.target.code.value); }
+      catch (err) { showMsg(msg, err.message); }
+    });
+  });
+
+  $("#btn-draw").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    if (board.drawn && !confirmTap(btn, "¿Otra vez? Toca de nuevo")) return;
+    const msg = $("#draw-msg");
+    clearMsg(msg);
+    withBusy(btn, async () => {
+      try {
+        const n = await rpc("run_draw", { p_admin_code: code });
+        $("#results").innerHTML = "";
+        await loadBoard();
+        showMsg(msg, `Sorteo hecho entre ${n} personas ✓`, "ok");
+      } catch (err) { showMsg(msg, err.message); }
+    });
+  });
+
+  $("#btn-reset").addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    if (!confirmTap(btn, "¿Seguro? Toca de nuevo")) return;
+    const msg = $("#draw-msg");
+    clearMsg(msg);
+    withBusy(btn, async () => {
+      try {
+        await rpc("reset_draw", { p_admin_code: code });
+        $("#results").innerHTML = "";
+        await loadBoard();
+        showMsg(msg, "Sorteo reiniciado; las inscripciones están abiertas otra vez ✓", "ok");
+      } catch (err) { showMsg(msg, err.message); }
+    });
+  });
+
+  $("#btn-results").addEventListener("click", (e) => {
+    const box = $("#results");
+    if (box.innerHTML) { box.innerHTML = ""; return; }
+    withBusy(e.currentTarget, async () => {
+      try {
+        const rows = await rpc("admin_results", { p_admin_code: code });
+        box.innerHTML = rows.length
+          ? `<table class="results">${rows.map((r) =>
+              `<tr><td>${esc(r.giver)}</td><td>→</td><td><strong>${esc(r.receiver)}</strong></td></tr>`).join("")}</table>`
+          : `<p class="hint">Todavía no hay sorteo.</p>`;
+      } catch (err) { showMsg($("#draw-msg"), err.message); }
+    });
+  });
+
+  $("#people").addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const msg = $("#people-msg");
+    const row = btn.closest(".person");
+
+    if (btn.dataset.pin) {
+      if (row.querySelector(".pin-edit")) return;
+      row.insertAdjacentHTML("beforeend", `
+        <form class="pin-edit">
+          <input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4 números" required>
+          <button class="btn small" type="submit">Guardar</button>
+        </form>`);
+      const form = row.querySelector(".pin-edit");
+      form.pin.focus();
+      form.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        clearMsg(msg);
+        withBusy(form.querySelector("button"), async () => {
+          try {
+            await rpc("admin_set_pin", { p_admin_code: code, p_id: btn.dataset.pin, p_pin: form.pin.value });
+            const name = board.participants.find((p) => p.id === btn.dataset.pin)?.name;
+            showMsg(msg, `PIN de ${name} cambiado a ${form.pin.value} ✓ Díselo.`, "ok");
+            form.remove();
+          } catch (err) { showMsg(msg, err.message); }
+        });
+      });
+    }
+
+    if (btn.dataset.remove) {
+      if (!confirmTap(btn, "¿Seguro?")) return;
+      clearMsg(msg);
+      withBusy(btn, async () => {
+        try {
+          await rpc("admin_remove", { p_admin_code: code, p_id: btn.dataset.remove });
+          await loadBoard();
+          showMsg(msg, "Quitado ✓", "ok");
+        } catch (err) { showMsg(msg, err.message); }
+      });
+    }
+  });
+
+  $("#logout").addEventListener("click", () => {
+    sessionStorage.removeItem(CODE_KEY);
+    location.reload();
+  });
+
+  (async () => {
+    if (!isConfigured()) { $("#status-line").textContent = "Falta llenar config.js"; return; }
+    if (code) {
+      try { await enter(code); } catch { sessionStorage.removeItem(CODE_KEY); code = null; }
+    }
+  })();
+</script>
+</body>
+</html>
