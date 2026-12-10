@@ -37,12 +37,36 @@ async function withBusy(button, fn) {
   try { await fn(); } finally { button.disabled = false; }
 }
 
+const AVATARS = ["🎅", "🤶", "⛄", "🦌", "🎄", "🎁", "⭐", "🔔", "🍪", "🧦", "❄️", "🕵️",
+  "🐻", "🐶", "🐱", "🦊", "🐧", "🦄", "🐸", "🐼", "😎", "🤓", "👑", "🥳"];
+
+// Emoji when chosen, otherwise the first letter of the name.
+function avatarHtml(person) {
+  return person.avatar
+    ? `<div class="avatar emoji">${esc(person.avatar)}</div>`
+    : `<div class="avatar">${esc(person.name.charAt(0).toUpperCase())}</div>`;
+}
+
+// Fills `container` with emoji buttons that write the choice into `input`.
+function setupAvatarPicker(container, input) {
+  container.innerHTML = AVATARS.map((a) => `<button type="button" data-avatar="${a}">${a}</button>`).join("");
+  const select = (value) => {
+    input.value = value || "";
+    container.querySelectorAll("button").forEach((b) => b.classList.toggle("selected", b.dataset.avatar === input.value));
+  };
+  container.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-avatar]");
+    if (btn) select(btn.dataset.avatar);
+  });
+  return select;
+}
+
 function renderPeople(participants, extra = () => "") {
   if (!participants.length) return `<p class="hint center">Todavía no hay nadie. ¡Sé el primero! 🎄</p>`;
   return participants.map((p) => `
     <div class="person">
-      <div class="avatar">${esc(p.name.charAt(0).toUpperCase())}</div>
-      <div class="info">${esc(p.name)}${p.wish ? `<div class="wish">🎁 ${esc(p.wish)}</div>` : ""}</div>
+      ${avatarHtml(p)}
+      <div class="info">${esc(p.name)}</div>
       ${extra(p)}
     </div>`).join("");
 }

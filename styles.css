@@ -90,6 +90,14 @@ input:focus, select:focus { outline: none; border-color: var(--green); box-shado
   background: var(--red); color: #fff; font-weight: 800; box-shadow: inset 0 -3px 0 rgba(0,0,0,.15);
 }
 .person:nth-child(3n+2) .avatar { background: var(--green); }
+.avatar.emoji, .person .avatar.emoji { background: #fff3df; font-size: 20px; box-shadow: inset 0 0 0 2px var(--line); }
+.avatar-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+.avatar-picker button {
+  font-size: 24px; height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; cursor: pointer;
+  transition: transform .1s;
+}
+.avatar-picker button:hover { transform: scale(1.1); }
+.avatar-picker button.selected { border-color: var(--red); background: #fde8eb; box-shadow: 0 0 0 3px rgba(200,16,46,.15); }
 .person:nth-child(3n+3) .avatar { background: var(--gold); color: var(--ink); }
 
 .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 800; }

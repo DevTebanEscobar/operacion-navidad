@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="styles.css">
 <style>
   .profile-head { display: flex; align-items: center; gap: 14px; }
-  .profile-head .avatar { width: 56px; height: 56px; font-size: 24px; }
+  .profile-head .avatar { width: 56px; height: 56px; font-size: 26px; }
   .profile-head .name { font-family: "Fraunces", serif; font-size: 24px; font-weight: 800; }
   .profile-head .tag { color: var(--green); font-size: 14px; font-weight: 700; }
   .profile-head .wish { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
@@ -37,11 +37,15 @@
       <form id="join-form">
         <label>Tu nombre</label>
         <input name="name" required maxlength="40" placeholder="Ej. Tía Marta">
+        <label>Elige tu avatar</label>
+        <input type="hidden" name="avatar">
+        <div class="avatar-picker" id="join-avatars"></div>
         <label>Idea de regalo <small>(opcional, algo general)</small></label>
         <input name="wish" maxlength="80" placeholder="Ej. algo para la cocina, un libro…">
         <label>Crea tu PIN secreto de 4 números</label>
         <input name="pin" class="pin" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••">
         <p class="hint">Con tu PIN ves tu misión. Es secreto, no se lo digas a nadie 🤫</p>
+        <p class="hint">Tu idea de regalo solo la verá quien te tenga en su misión.</p>
         <button class="btn" type="submit">¡Acepto la misión! 🎁</button>
         <div class="msg" id="join-msg"></div>
       </form>
@@ -79,6 +83,9 @@
       <form id="edit-form" class="hidden">
         <label>Nombre</label>
         <input name="name" required maxlength="40">
+        <label>Elige tu avatar</label>
+        <input type="hidden" name="avatar">
+        <div class="avatar-picker" id="edit-avatars"></div>
         <label>Idea de regalo <small>(opcional)</small></label>
         <input name="wish" maxlength="80">
         <label>PIN nuevo <small>(déjalo vacío para no cambiarlo)</small></label>
@@ -111,6 +118,8 @@
 <script src="api.js"></script>
 <script>
   const SESSION_KEY = "rr-session";
+  const selectJoinAvatar = setupAvatarPicker($("#join-avatars"), $("#join-form").avatar);
+  const selectEditAvatar = setupAvatarPicker($("#edit-avatars"), $("#edit-form").avatar);
   const state = { board: null, me: null, session: null };
 
   // ---------- Session (remembered on this device) ----------
@@ -140,7 +149,7 @@
 
   function renderProfile() {
     const me = state.me;
-    $("#me-avatar").textContent = me.name.charAt(0).toUpperCase();
+    $("#me-avatar").outerHTML = avatarHtml(me).replace('class="avatar', 'id="me-avatar" class="avatar');
     $("#me-name").textContent = me.name;
     $("#me-wish").textContent = me.wish ? `🎁 ${me.wish}` : "";
     $("#result-area").innerHTML = "";
@@ -178,8 +187,9 @@
     withBusy(form.querySelector("button[type=submit]"), async () => {
       try {
         const data = Object.fromEntries(new FormData(form));
-        const id = await rpc("join_game", { p_name: data.name, p_wish: data.wish, p_pin: data.pin });
+        const id = await rpc("join_game", { p_name: data.name, p_wish: data.wish, p_pin: data.pin, p_avatar: data.avatar || null });
         form.reset();
+        selectJoinAvatar("");
         await loadBoard();
         await signIn(id, data.pin);
       } catch (err) { showMsg(msg, err.message); }
@@ -213,6 +223,7 @@
       $("#gift").addEventListener("click", () => {
         area.innerHTML = `<div class="reveal">
           <div>🕵️ Tu misión: darle regalo a</div>
+          ${receiver.avatar ? `<div style="font-size:48px">${esc(receiver.avatar)}</div>` : ""}
           <div class="name">${esc(receiver.name)}</div>
           ${receiver.wish ? `<p>Pista: <strong>${esc(receiver.wish)}</strong></p>` : ""}
           <p class="hint">Shhh… este mensaje es secreto 🤫</p>
@@ -228,6 +239,7 @@
     const f = $("#edit-form");
     f.name.value = state.me.name;
     f.wish.value = state.me.wish || "";
+    selectEditAvatar(state.me.avatar);
     f.newPin.value = "";
     clearMsg($("#edit-msg"));
     f.classList.remove("hidden");
@@ -245,6 +257,7 @@
         await rpc("update_me", {
           p_id: state.session.id, p_pin: state.session.pin,
           p_name: form.name.value, p_wish: form.wish.value, p_new_pin: newPin || null,
+          p_avatar: form.avatar.value || null,
         });
         await signIn(state.session.id, newPin || state.session.pin);
         await loadBoard();
