@@ -47,19 +47,32 @@ function avatarHtml(person, extraClass = "") {
 // Big preview + "another one" / "back" buttons; the chosen code goes into `input`.
 function setupAvatarPicker(container, input) {
   container.innerHTML = `
-    <button type="button" class="pick-back" aria-label="Anterior">◀</button>
-    <div class="pick-preview"></div>
-    <button type="button" class="pick-next">🎲 Otro</button>`;
+    <div class="pick-gender">
+      <button type="button" data-gender="woman">👩 Mujer</button>
+      <button type="button" data-gender="man">👨 Hombre</button>
+    </div>
+    <div class="pick-row">
+      <button type="button" class="pick-back" aria-label="Anterior">◀</button>
+      <div class="pick-preview"></div>
+      <button type="button" class="pick-next">🎲 Otro</button>
+    </div>`;
   const history = [];
   const show = (code) => {
     input.value = code;
     container.querySelector(".pick-preview").innerHTML = avatarSvg(code);
     container.querySelector(".pick-back").disabled = history.length === 0;
+    container.querySelectorAll("[data-gender]").forEach((b) =>
+      b.classList.toggle("selected", b.dataset.gender === avatarGender(code)));
   };
   container.querySelector(".pick-next").addEventListener("click", () => {
     history.push(input.value);
-    show(randomAvatarCode());
+    show(randomAvatarCode(avatarGender(input.value)));
   });
+  container.querySelectorAll("[data-gender]").forEach((b) => b.addEventListener("click", () => {
+    if (avatarGender(input.value) === b.dataset.gender) return;
+    history.push(input.value);
+    show(randomAvatarCode(b.dataset.gender));
+  }));
   container.querySelector(".pick-back").addEventListener("click", () => {
     if (history.length) show(history.pop());
   });

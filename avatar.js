@@ -1,6 +1,7 @@
 // Illustrated Christmas avatars drawn as inline SVG.
-// An avatar is stored as a short code: "a:" + 10 digits, one per trait.
-// Trait order: skin, hairColor, hairStyle, hat, eyes, mouth, beard, scarf, sweater, background.
+// An avatar is stored as a short code: "a:" + 11 digits, one per trait.
+// Trait order: skin, hairColor, hairStyle, hat, eyes, mouth, beard, scarf, sweater, background, gender.
+// Gender digit: 0 man, 1 woman. Older 10-digit codes are drawn as men.
 
 const AVATAR_PALETTE = {
   skin: ["#ffdbb4", "#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#5c3a21"],
@@ -11,12 +12,22 @@ const AVATAR_PALETTE = {
 };
 const INK = "#2b1d14";
 
+const HAIR_BY_GENDER = { man: [0, 1, 1, 3], woman: [2, 2, 4, 3] }; // hairStyle values allowed
+
 function isAvatarCode(value) {
-  return typeof value === "string" && /^a:\d{10}$/.test(value);
+  return typeof value === "string" && /^a:\d{10,11}$/.test(value);
 }
 
-function randomAvatarCode() {
-  return "a:" + Array.from({ length: 10 }, () => Math.floor(Math.random() * 10)).join("");
+function avatarGender(code) {
+  return code.charAt(12) === "1" ? "woman" : "man";
+}
+
+function randomAvatarCode(gender = Math.random() < 0.5 ? "man" : "woman") {
+  const rnd = (n) => Math.floor(Math.random() * n);
+  const d = Array.from({ length: 10 }, () => rnd(10));
+  d[2] = HAIR_BY_GENDER[gender][rnd(4)];
+  if (gender === "woman") d[6] = rnd(6); // no beard
+  return "a:" + d.join("") + (gender === "woman" ? "1" : "0");
 }
 
 function avatarSvg(code) {
@@ -24,11 +35,12 @@ function avatarSvg(code) {
   const pick = (list, i) => list[d[i] % list.length];
   const skin = pick(AVATAR_PALETTE.skin, 0);
   const hair = pick(AVATAR_PALETTE.hair, 1);
+  const woman = d[10] === 1;
   const hairStyle = d[2] % 5;          // 0 bald, 1 short, 2 long, 3 curly, 4 bun
   const hat = d[3] % 5;                // 0 santa, 1 elf, 2 beanie, 3 antlers, 4 none
   const eyes = d[4] % 4;               // 0 dots, 1 happy, 2 wink, 3 glasses
   const mouth = d[5] % 3;              // 0 smile, 1 open, 2 big grin
-  const beard = d[6] < 6 ? 0 : d[6] < 8 ? 1 : 2; // mostly none, sometimes short or Santa
+  const beard = woman || d[6] < 6 ? 0 : d[6] < 8 ? 1 : 2; // mostly none, sometimes short or Santa
   const scarf = pick(AVATAR_PALETTE.scarf, 7);
   const sweater = pick(AVATAR_PALETTE.sweater, 8);
   const bg = pick(AVATAR_PALETTE.bg, 9);
@@ -61,6 +73,7 @@ function avatarSvg(code) {
     p.push(`<circle cx="41" cy="50" r="2.4" fill="${INK}"/><circle cx="59" cy="50" r="2.4" fill="${INK}"/>`);
     p.push(`<circle cx="41" cy="50" r="6.5" ${stroke}/><circle cx="59" cy="50" r="6.5" ${stroke}/><path d="M47.5 50 L52.5 50" ${stroke}/>`);
   }
+  if (woman && eyes !== 3) p.push(`<path d="M36 47 L34 45 M46 47 L48 45 M54 47 L52 45 M64 47 L66 45" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>`);
   // Rosy cheeks.
   p.push(`<ellipse cx="35" cy="58" rx="4.5" ry="2.8" fill="#ff7a7a" opacity=".45"/><ellipse cx="65" cy="58" rx="4.5" ry="2.8" fill="#ff7a7a" opacity=".45"/>`);
   // Beard.
@@ -72,6 +85,7 @@ function avatarSvg(code) {
   // Mouth.
   if (mouth === 0) p.push(`<path d="M44 61 Q50 66 56 61" ${stroke}/>`);
   if (mouth === 1) p.push(`<path d="M44 60 Q50 69 56 60 Z" fill="#7a2230"/>`);
+  if (woman && mouth !== 1) p.push(`<path d="M45 61.5 Q50 64.5 55 61.5" stroke="#d94b6a" stroke-width="2" stroke-linecap="round" fill="none" opacity=".55"/>`);
   if (mouth === 2) p.push(`<path d="M41 59 Q50 68 59 59" ${stroke}/>`);
   // Scarf.
   p.push(`<rect x="30" y="66" width="40" height="9" rx="4.5" fill="${scarf}"/>`);
